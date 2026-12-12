@@ -126,7 +126,8 @@ const state = {
 if (lsGet('portal_theme') === 'light') document.documentElement.setAttribute('data-theme', 'light');
 
 const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-const fmtTime = ms => { if (!ms) return ''; const d = new Date(ms); return d.toLocaleString('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }); };
+const clock = new Intl.DateTimeFormat('zh-CN', { timeZone:'Asia/Shanghai', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+const fmtTime = ms => Number.isFinite(ms) && ms > 0 ? clock.format(ms) : '';
 const fmtLeft = ms => { if (!ms) return ''; const h = Math.round((ms - Date.now()) / 3600000); if (h <= 0) return '已截止'; return h < 24 ? '剩 ' + h + 'h' : '剩 ' + Math.ceil(h / 24) + '天'; };
 
 const ZONES = [
@@ -220,7 +221,8 @@ async function boot() {
     state.items = data.items || [];
     state.sources = data.sources || [];
     const s = data.stats || {};
-    document.getElementById('updated').textContent = '更新于 ' + fmtTime(data.generatedAt) + ' · ' + (s.enabledSources || 0) + ' 路活跃情报源自动聚合';
+    const newest = state.items.reduce((latest, item) => Math.max(latest, item.seenAt || 0), 0);
+    document.getElementById('updated').textContent = '最新收录 ' + (fmtTime(newest) || '暂无') + ' · 数据生成 ' + (fmtTime(data.generatedAt) || '未知') + '（北京时间） · ' + (s.enabledSources || 0) + ' 路活跃情报源';
     document.getElementById('kpis').innerHTML = [
       [s.totalApproved || 0, '在架精选总量'], [s.todayCount || 0, '今日 24h 新增'],
       [s.linuxdoCount || 0, '🐧 L站精选'], [s.offersCount || 0, '🎁 免费羊毛'], [s.urgentCount || 0, '⏰ 48h 临期'],
@@ -228,7 +230,8 @@ async function boot() {
     if (data.aiInsight && data.aiInsight.text) {
       const box = document.getElementById('insight');
       box.style.display = 'block';
-      box.innerHTML = '<div class="insight-head" id="insightToggle"><span>🧠 今日 AI 智能研报与趋势洞察（' + esc(data.aiInsight.model || 'AI') + '）</span><span>收起/展开</span></div>' +
+      const generated = fmtTime(data.aiInsight.generatedAt) || '时间未知';
+      box.innerHTML = '<div class="insight-head" id="insightToggle"><span>🧠 AI 趋势摘要 · ' + generated + '（北京时间）</span><span>收起/展开</span></div>' +
         '<div class="insight-body" id="insightBody">' + esc(data.aiInsight.text) + '</div>';
       document.getElementById('insightToggle').onclick = () => {
         const b = document.getElementById('insightBody');
